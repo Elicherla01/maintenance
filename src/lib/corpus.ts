@@ -23,6 +23,8 @@ export interface ReturnScenario {
   instrument: string;
   ratePct: number;
   corpus: number;
+  inflationProofCorpus: number | null;
+  horizonCorpus: number;
   monthlyIncomeCheck: number;
 }
 
@@ -216,11 +218,21 @@ export function calculateCorpus(inputs: CalculatorInputs): CalculatorResult {
 
   const returnScenarios: ReturnScenario[] = RETURN_BENCHMARKS.map((b) => {
     const netRate = Math.max(0.1, b.ratePct * (1 - taxRatePct / 100));
-    const corpus = annualMaintenance / (netRate / 100);
+    const nr = netRate / 100;
+    const corpus = annualMaintenance / nr;
+    const scenarioInflationProof =
+      nr > i + 0.0005 ? annualMaintenance / (nr - i) : null;
+    const scenarioHorizon =
+      Math.abs(nr - i) < 1e-6
+        ? (annualMaintenance * horizonYears) / (1 + nr)
+        : (annualMaintenance / (nr - i)) *
+          (1 - Math.pow((1 + i) / (1 + nr), horizonYears));
     return {
       ...b,
       corpus,
-      monthlyIncomeCheck: (corpus * (netRate / 100)) / 12,
+      inflationProofCorpus: scenarioInflationProof,
+      horizonCorpus: scenarioHorizon,
+      monthlyIncomeCheck: (corpus * nr) / 12,
     };
   });
 
